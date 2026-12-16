@@ -21,7 +21,7 @@ import {
   OBSTACLE_PRESETS,
 } from './core/metrics';
 import { planRobotPath } from './core/planner';
-import { simplifyRDP } from './core/rdp';
+import { rotatePathAroundCentroid, simplifyRDP } from './core/rdp';
 import {
   createInitialRobotState,
   stepRobot,
@@ -73,6 +73,11 @@ export function App() {
   const [smoothedPathWorld, setSmoothedPathWorld] = useState<Point2D[]>([]);
   const [drawingTimeSec, setDrawingTimeSec] = useState(0);
   const drawStartTsRef = useRef<number | null>(null);
+  const rotateSnapshotRef = useRef<{
+    rawWorld: Point2D[];
+    smoothedWorld: Point2D[];
+    camNorm: Point2D[];
+  } | null>(null);
 
   const [telemetry, setTelemetry] = useState<WebcamSampleTelemetry>({
     frameId: 0,
@@ -168,8 +173,40 @@ export function App() {
     setSmoothedPathWorld([]);
     setDrawingTimeSec(0);
     drawStartTsRef.current = null;
+    rotateSnapshotRef.current = null;
     setIsSimRunning(false);
     setRobot((prev) => createInitialRobotState(prev.x, prev.y, prev.theta));
+  }, []);
+
+  const handleRotateStart = useCallback(() => {
+    rotateSnapshotRef.current = {
+      rawWorld: rawPathWorld.slice(),
+      smoothedWorld: smoothedPathWorld.slice(),
+      camNorm: cameraStrokeNorm.slice(),
+    };
+  }, [rawPathWorld, smoothedPathWorld, cameraStrokeNorm]);
+
+  const handleRotateAngle = useCallback((deltaRad: number) => {
+    const snap = rotateSnapshotRef.current;
+    if (!snap || snap.smoothedWorld.length < 2) return;
+    setRawPathWorld(rotatePathAroundCentroid(snap.rawWorld, deltaRad, WORKSPACE));
+    setSmoothedPathWorld(
+      rotatePathAroundCentroid(snap.smoothedWorld, deltaRad, WORKSPACE)
+    );
+    if (snap.camNorm.length >= 2) {
+      setCameraStrokeNorm(
+        rotatePathAroundCentroid(
+          snap.camNorm,
+          deltaRad,
+          { widthM: 1, heightM: 1 },
+          16 / 9
+        )
+      );
+    }
+  }, []);
+
+  const handleRotateEnd = useCallback(() => {
+    rotateSnapshotRef.current = null;
   }, []);
 
   const handleExecutePath = useCallback(() => {
@@ -405,6 +442,9 @@ export function App() {
             params={params}
             onUpdateParams={(patch) => setParams((p) => ({ ...p, ...patch }))}
             onStrokePoint={handleStrokePoint}
+            onRotateStart={handleRotateStart}
+            onRotateAngle={handleRotateAngle}
+            onRotateEnd={handleRotateEnd}
             onClearStroke={handleClearStroke}
             onConfirmExecute={handleExecutePath}
             telemetry={telemetry}

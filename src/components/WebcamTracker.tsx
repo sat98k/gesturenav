@@ -9,7 +9,11 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { classifyHandGesture, GestureStateMachine } from '../core/gestureClassifier';
+import {
+  classifyHandGesture,
+  GestureStateMachine,
+  getHandTiltAngleRad,
+} from '../core/gestureClassifier';
 import { OneEuroFilter2D } from '../core/oneEuroFilter';
 import type {
   GestureState,
@@ -46,6 +50,9 @@ interface WebcamTrackerProps {
   onResetCalibration: () => void;
   cameraStrokeNorm: Point2D[];
   onStrokePoint: (normPt: Point2D, rawNormPt: Point2D) => void;
+  onRotateStart: () => void;
+  onRotateAngle: (deltaRad: number) => void;
+  onRotateEnd: () => void;
   onClearStroke: () => void;
   onConfirmExecute: () => void;
   onTelemetry: (t: WebcamSampleTelemetry) => void;
@@ -56,9 +63,17 @@ const GESTURE_BADGE_COLORS: Record<GestureState, string> = {
   IDLE: 'bg-slate-100 text-slate-600 border-slate-300',
   DRAW: 'bg-emerald-50 text-emerald-700 border-emerald-300',
   PAUSE: 'bg-amber-50 text-amber-700 border-amber-300',
+  ROTATE: 'bg-violet-50 text-violet-700 border-violet-300',
   CLEAR: 'bg-rose-50 text-rose-700 border-rose-300',
   CONFIRM: 'bg-blue-50 text-blue-700 border-blue-300',
 };
+
+function normalizeAngleRad(a: number): number {
+  let out = a;
+  while (out > Math.PI) out -= 2 * Math.PI;
+  while (out < -Math.PI) out += 2 * Math.PI;
+  return out;
+}
 
 export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
   smoothingEnabled,
@@ -69,6 +84,9 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
   onResetCalibration,
   cameraStrokeNorm,
   onStrokePoint,
+  onRotateStart,
+  onRotateAngle,
+  onRotateEnd,
   onClearStroke,
   onConfirmExecute,
   onTelemetry,
@@ -90,6 +108,12 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
   const latestSmoothedTipRef = useRef<Point2D | null>(null);
   const latestGestureRef = useRef<GestureState>('IDLE');
   const latestHoldRef = useRef(0);
+  const rotateRef = useRef({
+    active: false,
+    startAngle: 0,
+    smoothedAngle: 0,
+    currentDelta: 0,
+  });
 
   // Keep latest callbacks/props in refs for smooth rAF loop without restarts
   const propsRef = useRef({
@@ -97,6 +121,9 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
     calibrationQuad,
     cameraStrokeNorm,
     onStrokePoint,
+    onRotateStart,
+    onRotateAngle,
+    onRotateEnd,
     onClearStroke,
     onConfirmExecute,
     onTelemetry,
@@ -106,6 +133,9 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
     calibrationQuad,
     cameraStrokeNorm,
     onStrokePoint,
+    onRotateStart,
+    onRotateAngle,
+    onRotateEnd,
     onClearStroke,
     onConfirmExecute,
     onTelemetry,
@@ -340,8 +370,38 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
             if (sm.triggeredConfirm) {
               propsRef.current.onConfirmExecute();
             }
-            if (sm.stableGesture === 'DRAW' && !mouseDrawMode) {
-              propsRef.current.onStrokePoint(smoothedTip, rawTip);
+            if (sm.stableGesture === 'ROTATE' && !mouseDrawMode) {
+              const rawAngle = getHandTiltAngleRad(mirroredLms);
+              if (!rotateRef.current.active) {
+                rotateRef.current = {
+                  active: true,
+                  startAngle: rawAngle,
+                  smoothedAngle: rawAngle,
+                  currentDelta: 0,
+                };
+                propsRef.current.onRotateStart();
+              } else {
+                const diff = normalizeAngleRad(
+                  rawAngle - rotateRef.current.smoothedAngle
+                );
+                const nextSmoothed =
+                  rotateRef.current.smoothedAngle + 0.32 * diff;
+                const delta = normalizeAngleRad(
+                  nextSmoothed - rotateRef.current.startAngle
+                );
+                rotateRef.current.smoothedAngle = nextSmoothed;
+                rotateRef.current.currentDelta = delta;
+                propsRef.current.onRotateAngle(delta);
+              }
+            } else {
+              if (rotateRef.current.active) {
+                rotateRef.current.active = false;
+                rotateRef.current.currentDelta = 0;
+                propsRef.current.onRotateEnd();
+              }
+              if (sm.stableGesture === 'DRAW' && !mouseDrawMode) {
+                propsRef.current.onStrokePoint(smoothedTip, rawTip);
+              }
             }
 
             const sample: WebcamSampleTelemetry = {
@@ -359,6 +419,11 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
               propsRef.current.onTelemetry(sample);
             }
           } else {
+            if (rotateRef.current.active) {
+              rotateRef.current.active = false;
+              rotateRef.current.currentDelta = 0;
+              propsRef.current.onRotateEnd();
+            }
             latestLandmarksRef.current = null;
             latestRawTipRef.current = null;
             latestSmoothedTipRef.current = null;
@@ -504,17 +569,52 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
               const cursorColor =
                 gState === 'DRAW'
                   ? '#10b981'
+                  : gState === 'ROTATE'
+                  ? '#7c3aed'
                   : gState === 'CONFIRM'
-                  ? '#22d3ee'
+                  ? '#2563eb'
                   : gState === 'CLEAR'
-                  ? '#f43f5e'
-                  : '#f59e0b';
+                  ? '#e11d48'
+                  : '#d97706';
 
               ctx.beginPath();
               ctx.arc(gx, gy, 11, 0, Math.PI * 2);
               ctx.strokeStyle = cursorColor;
               ctx.lineWidth = 2.5;
               ctx.stroke();
+
+              // Peace-sign Tilt Rotation Dial HUD
+              if (gState === 'ROTATE') {
+                const wx = lms[0].x * w;
+                const wy = lms[0].y * h;
+                const mx = ((lms[8].x + lms[12].x) * 0.5) * w;
+                const my = ((lms[8].y + lms[12].y) * 0.5) * h;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(wx, wy);
+                ctx.lineTo(mx, my);
+                ctx.strokeStyle = '#7c3aed';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                const deg = Math.round(
+                  (rotateRef.current.currentDelta * 180) / Math.PI
+                );
+                ctx.fillStyle = '#7c3aed';
+                ctx.beginPath();
+                ctx.roundRect(mx - 36, my - 30, 72, 20, 6);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '600 11px JetBrains Mono, monospace';
+                ctx.textAlign = 'center';
+                ctx.fillText(
+                  `${deg >= 0 ? '+' : ''}${deg}°`,
+                  mx,
+                  my - 16
+                );
+                ctx.restore();
+              }
 
               // Dwell progress arc for CLEAR / CONFIRM
               if (latestHoldRef.current > 0.02) {
@@ -802,6 +902,10 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
             <span className="text-slate-300">•</span>
             <span>
               <strong className="text-amber-700">🖐 Open Palm:</strong> Pause
+            </span>
+            <span className="text-slate-300">•</span>
+            <span>
+              <strong className="text-violet-700">✌️ Peace + Tilt:</strong> Rotate
             </span>
             <span className="text-slate-300">•</span>
             <span>

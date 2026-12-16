@@ -4,7 +4,7 @@ export interface Point2D {
   t?: number;
 }
 
-export type GestureState = 'IDLE' | 'DRAW' | 'PAUSE' | 'CLEAR' | 'CONFIRM';
+export type GestureState = 'IDLE' | 'DRAW' | 'PAUSE' | 'ROTATE' | 'CLEAR' | 'CONFIRM';
 
 export interface NormalizedLandmark {
   x: number;

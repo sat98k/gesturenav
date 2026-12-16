@@ -37,8 +37,9 @@ function isFingerCurled(
 }
 
 /**
- * Classifies MediaPipe 21 hand landmarks into GestureNav's 4 command gestures:
+ * Classifies MediaPipe 21 hand landmarks into GestureNav's 5 command gestures:
  * - Pinch (thumb tip 4 + index tip 8) -> CONFIRM
+ * - Index + Middle fingers up (peace sign) -> ROTATE (tilt hand to rotate path)
  * - Index finger up only -> DRAW
  * - Open palm (3+ fingers extended) -> PAUSE
  * - Fist (all 4 fingers curled) -> CLEAR
@@ -75,12 +76,17 @@ export function classifyHandGesture(landmarks: NormalizedLandmark[] | null): Ges
     return 'CLEAR';
   }
 
-  // 3. Index finger up (DRAW): index extended while middle, ring, pinky are curled
+  // 3. Peace sign (ROTATE): index + middle extended while ring & pinky are curled
+  if (indexExt && middleExt && ringCurled && pinkyCurled) {
+    return 'ROTATE';
+  }
+
+  // 4. Index finger up (DRAW): index extended while middle, ring, pinky are curled
   if (indexExt && middleCurled && ringCurled && pinkyCurled) {
     return 'DRAW';
   }
 
-  // 4. Open palm (PAUSE): at least 3 fingers extended
+  // 5. Open palm (PAUSE): at least 3 fingers extended
   const totalExt = [indexExt, middleExt, ringExt, pinkyExt].filter(Boolean).length;
   if (totalExt >= 3) {
     return 'PAUSE';
@@ -88,6 +94,18 @@ export function classifyHandGesture(landmarks: NormalizedLandmark[] | null): Ges
 
   // Ambiguous transition frame -> pause safely rather than drawing stray spikes
   return 'PAUSE';
+}
+
+/**
+ * Returns the hand tilt angle in radians using the vector from wrist (0)
+ * to the midpoint of index tip (8) and middle tip (12).
+ * Upright hand ~ -PI/2; tilting right (clockwise) increases angle.
+ */
+export function getHandTiltAngleRad(landmarks: NormalizedLandmark[]): number {
+  const wrist = landmarks[0];
+  const midX = (landmarks[8].x + landmarks[12].x) * 0.5;
+  const midY = (landmarks[8].y + landmarks[12].y) * 0.5;
+  return Math.atan2(midY - wrist.y, midX - wrist.x);
 }
 
 export interface StateMachineOutput {

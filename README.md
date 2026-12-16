@@ -67,6 +67,7 @@ GestureNav runs an 8-stage real-time pipeline completely inside your browser:
 | :--- | :--- | :--- | :--- |
 | **Index finger up** (middle, ring, pinky curled) | `DRAW` | Instant (~90 ms) | Records fingertip coordinates into the path |
 | **Open palm** (3+ fingers extended) | `PAUSE` | Instant (~90 ms) | Pauses drawing without clearing the stroke |
+| **Peace sign + hand tilt** (index + middle up, ring + pinky curled) | `ROTATE` | Live dial | Tilt your hand left/right to rotate the entire drawn path around its center |
 | **Closed fist** (all 4 fingers curled) | `CLEAR` | Hold ~0.65 s | Clears the active stroke and resets the robot |
 | **Pinch** (thumb tip + index tip touching) | `CONFIRM` | Hold ~0.55 s | Simplifies waypoints, runs planner, and starts the robot |
 

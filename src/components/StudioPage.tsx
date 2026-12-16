@@ -37,6 +37,9 @@ interface StudioPageProps {
   params: PipelineParams;
   onUpdateParams: (patch: Partial<PipelineParams>) => void;
   onStrokePoint: (smoothedNorm: Point2D, rawNorm: Point2D) => void;
+  onRotateStart: () => void;
+  onRotateAngle: (deltaRad: number) => void;
+  onRotateEnd: () => void;
   onClearStroke: () => void;
   onConfirmExecute: () => void;
   telemetry: WebcamSampleTelemetry;
@@ -62,6 +65,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   params,
   onUpdateParams,
   onStrokePoint,
+  onRotateStart,
+  onRotateAngle,
+  onRotateEnd,
   onClearStroke,
   onConfirmExecute,
   telemetry,
@@ -159,6 +165,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             onResetCalibration={onResetCalibration}
             cameraStrokeNorm={cameraStrokeNorm}
             onStrokePoint={onStrokePoint}
+            onRotateStart={onRotateStart}
+            onRotateAngle={onRotateAngle}
+            onRotateEnd={onRotateEnd}
             onClearStroke={onClearStroke}
             onConfirmExecute={onConfirmExecute}
             onTelemetry={onTelemetry}

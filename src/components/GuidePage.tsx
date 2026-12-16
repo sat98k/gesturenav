@@ -29,7 +29,7 @@ export const GuidePage: React.FC = () => {
       </div>
 
       {/* Gesture Controls */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
         {[
           {
             title: '1. Index Finger Up → DRAW',
@@ -44,13 +44,19 @@ export const GuidePage: React.FC = () => {
             desc: 'Open 3 or more fingers to pause drawing without clearing. Use this to reposition your hand safely.',
           },
           {
-            title: '3. Closed Fist → CLEAR',
+            title: '3. Peace + Tilt → ROTATE',
+            badge: 'Live Dial',
+            color: 'border-violet-200 bg-violet-50 text-violet-700',
+            desc: 'Hold up Index + Middle fingers (✌️) and tilt your hand left or right like a dial to rotate the drawn path around its center.',
+          },
+          {
+            title: '4. Closed Fist → CLEAR',
             badge: 'Hold ~0.65s',
             color: 'border-rose-200 bg-rose-50 text-rose-700',
             desc: 'Make a closed fist and hold until the circular ring fills up. Clears the current stroke and resets the robot.',
           },
           {
-            title: '4. Pinch (Thumb+Index) → EXECUTE',
+            title: '5. Pinch (Thumb+Index) → EXECUTE',
             badge: 'Hold ~0.55s',
             color: 'border-blue-200 bg-blue-50 text-blue-700',
             desc: 'Touch your thumb tip and index fingertip together and hold briefly. Simplifies waypoints, runs A*, and dispatches the robot!',
