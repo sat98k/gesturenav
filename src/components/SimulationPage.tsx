@@ -16,6 +16,7 @@ import {
   Sliders,
   SquarePlus,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import { OBSTACLE_PRESETS } from '../core/metrics';
 import type { OccupancyGrid } from '../core/planner';
@@ -33,6 +34,8 @@ interface SimulationPageProps {
   workspace: WorkspaceConfig;
   robot: RobotState;
   isSimRunning: boolean;
+  liveAutoChase: boolean;
+  onToggleLiveAutoChase: () => void;
   simSpeed: number;
   onToggleSim: () => void;
   onResetRobot: () => void;
@@ -63,6 +66,8 @@ export const SimulationPage: React.FC<SimulationPageProps> = ({
   workspace,
   robot,
   isSimRunning,
+  liveAutoChase,
+  onToggleLiveAutoChase,
   simSpeed,
   onToggleSim,
   onResetRobot,
@@ -151,6 +156,19 @@ export const SimulationPage: React.FC<SimulationPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onToggleLiveAutoChase}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                liveAutoChase
+                  ? 'bg-amber-50 border-amber-300 text-amber-800'
+                  : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-100'
+              }`}
+              title="Automatically chase drawn/rotated path live without needing Run Path"
+            >
+              <Zap className={`w-3.5 h-3.5 ${liveAutoChase ? 'text-amber-600' : 'text-slate-400'}`} />
+              Auto-Chase: {liveAutoChase ? 'ON' : 'OFF'}
+            </button>
             <button
               type="button"
               onClick={onExecutePath}

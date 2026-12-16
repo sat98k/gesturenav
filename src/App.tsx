@@ -91,9 +91,13 @@ export function App() {
   });
 
   // Simulation & robot state
+  const [liveAutoChase, setLiveAutoChase] = useState(false);
   const [robot, setRobot] = useState<RobotState>(() =>
     createInitialRobotState(0.55, 1.5, 0)
   );
+  const robotRef = useRef(robot);
+  robotRef.current = robot;
+  const chaseAnchorRef = useRef<Point2D | null>(null);
   const [isSimRunning, setIsSimRunning] = useState(false);
   const [simSpeed, setSimSpeed] = useState(1);
   const manualInputRef = useRef<{ v: number; omega: number } | null>(null);
@@ -119,17 +123,29 @@ export function App() {
     [activeSourcePath, params.rdpEpsilonM]
   );
 
+  const plannerWaypoints = useMemo(() => {
+    if (!liveAutoChase || !chaseAnchorRef.current || waypointsWorld.length === 0) {
+      return waypointsWorld;
+    }
+    const anchor = chaseAnchorRef.current;
+    const first = waypointsWorld[0];
+    if (Math.hypot(anchor.x - first.x, anchor.y - first.y) > 0.25) {
+      return [anchor, ...waypointsWorld];
+    }
+    return waypointsWorld;
+  }, [liveAutoChase, waypointsWorld]);
+
   const planResult = useMemo(
     () =>
       planRobotPath(
-        waypointsWorld,
+        plannerWaypoints,
         WORKSPACE,
         obstacles,
         params.plannerMode,
         params.robotRadiusM + params.safetyMarginM
       ),
     [
-      waypointsWorld,
+      plannerWaypoints,
       obstacles,
       params.plannerMode,
       params.robotRadiusM,
@@ -155,6 +171,12 @@ export function App() {
       setDrawingTimeSec((now - drawStartTsRef.current) / 1000);
 
       setSmoothedPathWorld((prev) => {
+        if (prev.length === 0) {
+          chaseAnchorRef.current = {
+            x: robotRef.current.x,
+            y: robotRef.current.y,
+          };
+        }
         const last = prev[prev.length - 1];
         if (last && Math.hypot(worldSmoothed.x - last.x, worldSmoothed.y - last.y) < 0.02) {
           return prev;
@@ -174,11 +196,13 @@ export function App() {
     setDrawingTimeSec(0);
     drawStartTsRef.current = null;
     rotateSnapshotRef.current = null;
+    chaseAnchorRef.current = null;
     setIsSimRunning(false);
     setRobot((prev) => createInitialRobotState(prev.x, prev.y, prev.theta));
   }, []);
 
   const handleRotateStart = useCallback(() => {
+    chaseAnchorRef.current = null;
     rotateSnapshotRef.current = {
       rawWorld: rawPathWorld.slice(),
       smoothedWorld: smoothedPathWorld.slice(),
@@ -240,6 +264,7 @@ export function App() {
 
   const handleLoadShapePreset = useCallback((shape: ShapePresetId) => {
     setActiveShapePreset(shape);
+    chaseAnchorRef.current = null;
     if (shape === 'freehand') return;
     const pts = generateGroundTruthShape(shape, WORKSPACE);
     setCameraStrokeNorm([]);
@@ -255,15 +280,24 @@ export function App() {
   }, []);
 
   // Direct drawing on simulation arena floor
-  const handleArenaDrawStart = useCallback((pt: Point2D) => {
-    setActiveShapePreset('freehand');
-    setCameraStrokeNorm([]);
-    drawStartTsRef.current = performance.now();
-    setDrawingTimeSec(0);
-    setRawPathWorld([pt]);
-    setSmoothedPathWorld([pt]);
-    setIsSimRunning(false);
-  }, []);
+  const handleArenaDrawStart = useCallback(
+    (pt: Point2D) => {
+      setActiveShapePreset('freehand');
+      setCameraStrokeNorm([]);
+      chaseAnchorRef.current = {
+        x: robotRef.current.x,
+        y: robotRef.current.y,
+      };
+      drawStartTsRef.current = performance.now();
+      setDrawingTimeSec(0);
+      setRawPathWorld([pt]);
+      setSmoothedPathWorld([pt]);
+      if (!liveAutoChase) {
+        setIsSimRunning(false);
+      }
+    },
+    [liveAutoChase]
+  );
 
   const handleArenaDrawMove = useCallback((pt: Point2D) => {
     if (drawStartTsRef.current !== null) {
@@ -291,6 +325,35 @@ export function App() {
       setIsSimRunning(true);
     }
   }, []);
+
+  // Live Auto-Chase: automatically chase updated/drawn/rotated path from current robot pose
+  useEffect(() => {
+    if (!liveAutoChase) return;
+    const path = planResult.plannedPath;
+    if (path.length < 2) return;
+
+    const cur = robotRef.current;
+    const goal = path[path.length - 1];
+    const distToGoal = Math.hypot(goal.x - cur.x, goal.y - cur.y);
+    if (distToGoal < 0.12) return;
+
+    let bestIdx = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < path.length; i++) {
+      const d = Math.hypot(path[i].x - cur.x, path[i].y - cur.y);
+      if (d < bestD) {
+        bestD = d;
+        bestIdx = i;
+      }
+    }
+
+    setRobot((prev) => ({
+      ...prev,
+      status: 'FOLLOWING',
+      targetWpIdx: bestIdx,
+    }));
+    setIsSimRunning(true);
+  }, [liveAutoChase, planResult.plannedPath]);
 
   // Main 60Hz robot physics & Pure-Pursuit simulation loop
   useEffect(() => {
@@ -447,6 +510,8 @@ export function App() {
             onRotateEnd={handleRotateEnd}
             onClearStroke={handleClearStroke}
             onConfirmExecute={handleExecutePath}
+            liveAutoChase={liveAutoChase}
+            onToggleLiveAutoChase={() => setLiveAutoChase((v) => !v)}
             telemetry={telemetry}
             onTelemetry={setTelemetry}
             drawingTimeSec={drawingTimeSec}
@@ -459,6 +524,8 @@ export function App() {
             workspace={WORKSPACE}
             robot={robot}
             isSimRunning={isSimRunning}
+            liveAutoChase={liveAutoChase}
+            onToggleLiveAutoChase={() => setLiveAutoChase((v) => !v)}
             simSpeed={simSpeed}
             onToggleSim={() => setIsSimRunning((r) => !r)}
             onResetRobot={handleResetRobot}

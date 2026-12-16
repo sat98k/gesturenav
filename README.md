@@ -57,11 +57,14 @@ GestureNav runs an 8-stage real-time pipeline completely inside your browser:
 
 ## How to Use
 
-### 1. Live Studio (Webcam Gesture Input)
+### 1. Live Studio (Webcam Gesture Input & Operating Modes)
 1. Open the app and grant **Camera** permission when your browser prompts.
 2. Sit roughly **40–70 cm** from your webcam with even front lighting.
-3. *(Optional)* Click **4-Pt Calibrate** and drag the four corner handles (`TL`, `TR`, `BR`, `BL`) to frame the region in front of your webcam, then click **Done Calibrating**.
-4. Control the stroke using mid-air hand gestures:
+3. Choose an operating mode:
+   - **Sketch-First (`Auto-Chase: OFF`, default):** Draw your full path first, optionally rotate it with **✌️ Peace + Tilt**, then hold **🤏 Pinch** (or click **Execute Robot**) to launch from `START` to `GOAL`.
+   - **Live Auto-Chase (`Auto-Chase: LIVE ON`):** The robot chases your fingertip path immediately as you draw or rotate without needing Pinch, bridging safely around obstacles from its current position via A\*.
+4. *(Optional)* Click **4-Pt Calibrate** and drag the four corner handles (`TL`, `TR`, `BR`, `BL`) to frame the region in front of your webcam, then click **Done Calibrating**.
+5. Control the stroke using mid-air hand gestures:
 
 | Hand Gesture | State | Hold Time | Action |
 | :--- | :--- | :--- | :--- |

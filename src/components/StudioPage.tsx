@@ -8,6 +8,7 @@ import {
   Play,
   Sliders,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import type { OccupancyGrid } from '../core/planner';
 import type {
@@ -42,6 +43,8 @@ interface StudioPageProps {
   onRotateEnd: () => void;
   onClearStroke: () => void;
   onConfirmExecute: () => void;
+  liveAutoChase: boolean;
+  onToggleLiveAutoChase: () => void;
   telemetry: WebcamSampleTelemetry;
   onTelemetry: (t: WebcamSampleTelemetry) => void;
   drawingTimeSec: number;
@@ -70,6 +73,8 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   onRotateEnd,
   onClearStroke,
   onConfirmExecute,
+  liveAutoChase,
+  onToggleLiveAutoChase,
   telemetry,
   onTelemetry,
   drawingTimeSec,
@@ -260,11 +265,21 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               </div>
             </div>
 
-            {/* Backup action buttons */}
+            {/* Mode & action buttons */}
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
-              <div className="text-xs text-slate-500">
-                Hold <strong className="text-blue-700">Pinch</strong> to run, or click Execute:
-              </div>
+              <button
+                type="button"
+                onClick={onToggleLiveAutoChase}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  liveAutoChase
+                    ? 'bg-amber-50 border-amber-300 text-amber-800'
+                    : 'bg-slate-50 border-slate-300 text-slate-600 hover:bg-slate-100'
+                }`}
+                title="When ON, the robot chases your fingertip path live as you draw or rotate without needing Pinch"
+              >
+                <Zap className={`w-3.5 h-3.5 ${liveAutoChase ? 'text-amber-600' : 'text-slate-400'}`} />
+                Auto-Chase: {liveAutoChase ? 'LIVE ON' : 'OFF (Sketch-First)'}
+              </button>
               <div className="flex items-center gap-2">
                 <button
                   type="button"

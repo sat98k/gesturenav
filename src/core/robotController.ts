@@ -156,7 +156,10 @@ export function stepRobot(state: RobotState, params: StepParams): RobotState {
     const goal = path[path.length - 1];
     const distToGoal = Math.hypot(goal.x - state.x, goal.y - state.y);
 
-    if (distToGoal < 0.09 && state.targetWpIdx >= Math.max(0, path.length - 8)) {
+    if (
+      distToGoal < 0.09 &&
+      (path.length <= 10 || state.targetWpIdx >= Math.max(0, path.length - 10))
+    ) {
       return {
         ...state,
         v: 0,

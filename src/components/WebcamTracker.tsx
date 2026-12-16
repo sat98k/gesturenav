@@ -823,7 +823,7 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
           style={{ transform: 'scaleX(-1)' }}
         />
 
-        {!cameraActive && (
+        {!cameraActive && !mouseDrawMode && (
           <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-50">
             <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 shadow-sm flex items-center justify-center mb-3">
               <Camera className="w-6 h-6 text-teal-600" />
@@ -853,6 +853,14 @@ export const WebcamTracker: React.FC<WebcamTrackerProps> = ({
                 Use Mouse Draw
               </button>
             </div>
+          </div>
+        )}
+
+        {!cameraActive && mouseDrawMode && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-50 pointer-events-none">
+            <p className="text-xs font-medium text-slate-400">
+              Mouse Draw Pad — Click and drag anywhere inside the dashed workspace to draw
+            </p>
           </div>
         )}
 
